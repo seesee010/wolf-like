@@ -17,6 +17,7 @@ const SKIES = {
   hunter: 'dusk',
   verdict: 'dusk',
 };
+const REVIEW_SKIES = { night: 'night', vote: 'dusk' };
 const SKY_COLORS = { night: '#0f1a3a', day: '#8fb4cf', dusk: '#463f73' };
 const END_SKIES = { village: 'day', werewolves: 'night', lovers: 'dusk', nobody: 'night' };
 
@@ -84,7 +85,7 @@ export class Scene {
 
   /** @param {object|null} view  the player's view, or null outside of a village */
   show(place, title, view) {
-    const sky = place === 'end' ? END_SKIES[view.winner] : SKIES[place];
+    const sky = SKIES[place] ?? (place === 'end' ? END_SKIES[view.winner] : REVIEW_SKIES[view.review?.kind ?? view.reviewOf]);
     document.documentElement.dataset.sky = sky;
     document.documentElement.dataset.place = place;
     document.querySelector('meta[name="theme-color"]').content = SKY_COLORS[sky];

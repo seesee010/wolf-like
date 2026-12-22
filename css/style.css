@@ -320,6 +320,33 @@ input:not([type="checkbox"]), select {
 .stepper { display: flex; align-items: center; gap: 4px; }
 .stepper button { width: 44px; min-height: 44px; padding: 0; font-size: 1.3rem; }
 
+/* -------------------------------------------------------------- narrator */
+
+.person {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  line-height: 1.25;
+}
+.person small, .below { display: block; }
+.person .name { display: block; }
+.person .doing { color: var(--text); font-style: normal; font-weight: 700; }
+.people .person + .note { margin: 0; }
+.dies { display: flex; align-items: center; gap: 8px; }
+.notice > button { margin-top: 10px; border-color: var(--ink); background: none; }
+.role-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.role-choice button { display: flex; align-items: center; gap: 8px; padding: 6px 10px; text-align: left; line-height: 1.1; }
+.role-choice .icon { width: 24px; height: 24px; }
+.role-choice [aria-pressed="true"] { background: var(--lamp); border-color: var(--lamp); color: var(--ink); }
+#actions { gap: 10px; }
+
 /* ------------------------------------------------------------------ game */
 
 .names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -443,7 +470,7 @@ dialog::backdrop { background: rgb(10 16 36 / 0.65); }
   body { flex-direction: row; }
   #scene, [data-place="lobby"] #scene { flex: 1; height: 100%; }
   #panel { flex: 0 0 min(46%, 560px); }
-  .screen { padding: 40px 36px; margin: 0 auto; }
+  .screen { padding: 64px 36px 40px; margin: 0 auto; }
   #bar { padding-inline: 36px; padding-bottom: 28px; }
   .sky-text { top: 32px; left: 44px; }
   #phase { font-size: 5rem; }

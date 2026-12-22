@@ -53,6 +53,66 @@ test('five phones play until somebody wins, with reloads on the way', { timeout:
   assert.deepEqual(world.errors, []);
 });
 
+test('the host runs the game instead of playing', { timeout: 120_000 }, async () => {
+  const names = ['Jakob', 'Selma', 'Tobi', 'Leni', 'Emre'];
+  const host = await world.openPhone();
+  const code = await openVillage(host, world.base, 'Miriam');
+  await host.check('[data-key="narrator"]');
+  const phones = {};
+  for (const name of names) {
+    phones[name] = await world.openPhone();
+    await joinByLink(phones[name], world.base, code, name);
+  }
+  assert.ok((await phones.Jakob.textContent('#content')).includes('Miriam leitet das Spiel'));
+
+  const openPerson = async (name) => {
+    await host.click(`.person:has(.name:text-is("${name}"))`);
+    await host.waitForSelector('#dialog[open]');
+  };
+  await openPerson('Selma');
+  await host.click('.role-choice button:has-text("Werwolf")');
+  await openPerson('Tobi');
+  await host.click('.role-choice button:has-text("Seherin")');
+  await host.click('[data-key="start"]');
+  for (const name of names) await phones[name].waitForSelector('.window-button');
+  assert.equal(await lookAtRole(phones.Selma), 'Werwolf');
+  assert.equal(await lookAtRole(phones.Tobi), 'Seherin');
+
+  await host.click('[data-key="next"]');
+  await phones.Selma.click('.names button:has-text("Jakob")');
+  await phones.Selma.click('[data-key="confirm"]');
+  await host.waitForSelector('.doing:text-is("jagt Jakob")');
+  await host.reload();
+  await host.waitForSelector('.doing:text-is("jagt Jakob")');
+  await host.click('[data-key="next"]');
+
+  // The rules suggest Jakob. The narrator wants Leni to die instead.
+  const dies = (name) => host.locator(`li:has(.name:text-is("${name}")) .switch`);
+  assert.equal(await dies('Jakob').isChecked(), true);
+  await dies('Jakob').uncheck();
+  await dies('Leni').check();
+  await host.click('[data-key="decide"]');
+  await phones.Emre.waitForSelector('.death');
+  assert.match(await phones.Emre.textContent('.death'), /^Leni ist gestorben\./);
+
+  await openPerson('Emre');
+  await host.click('[data-key="alive"]');
+  await phones.Emre.waitForSelector('h2:text-is("Du bist tot")');
+  await openPerson('Emre');
+  await host.click('[data-key="alive"]');
+  await phones.Emre.waitForSelector('[data-key="ready"]');
+
+  await host.click('#menu-button');
+  await host.click('summary');
+  const wins = host.locator('details button', { hasText: 'Das Dorf gewinnt' });
+  await wins.click();
+  await host.locator('details button', { hasText: 'Sicher?' }).click();
+  await phones.Jakob.waitForSelector('.winner:text-is("Das Dorf gewinnt")');
+  await host.click('[data-key="again"]');
+  await host.waitForSelector('.qr');
+  assert.deepEqual(world.errors, []);
+});
+
 test('joining by typing the code, and what happens when it does not work', { timeout: 90_000 }, async () => {
   const host = await world.openPhone();
   const code = await openVillage(host, world.base, 'Host');
