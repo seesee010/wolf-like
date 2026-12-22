@@ -1,0 +1,12 @@
+{
+  "name": "wolf-like",
+  "version": "1.0.0",
+  "description": "A werewolf party game for the browser. Everyone plays on their own phone.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node test/serve.mjs 8080",
+    "test": "node --test \"test/unit/*.test.js\""
+  }
+}
