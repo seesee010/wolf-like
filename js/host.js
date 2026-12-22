@@ -22,7 +22,9 @@ export class Host {
     this.onView = onView;
     this.onSave = onSave;
     this.game = game ?? new Game({ state: saved?.state, now });
+    // A narrator has no seat, so `hostId` is null then.
     this.hostId = saved?.hostId ?? null;
+    this.hostName = saved?.hostName ?? this.game.player(this.hostId)?.name ?? '';
     // Secret of each phone -> player. This is how a phone gets its seat back.
     this.seats = new Map(saved?.seats ?? []);
     this.links = new Map(); // player id -> connection
@@ -33,6 +35,7 @@ export class Host {
       code: this.code,
       state: this.game.state,
       hostId: this.hostId,
+      hostName: this.hostName,
       seats: [...this.seats],
       savedAt: this.now(),
     };
@@ -43,6 +46,7 @@ export class Host {
     const { player, error } = this.game.addPlayer(name);
     if (error) return { error };
     this.hostId = player.id;
+    this.hostName = player.name;
     this.changed();
     return {};
   }
@@ -120,6 +124,32 @@ export class Host {
     if (this.game.updateSettings(patch)) this.changed();
   }
 
+  /** Switches between playing along and running the game. */
+  narrate(on) {
+    if (this.game.state.phase !== 'lobby' || on === (this.hostId === null)) return {};
+    if (on) {
+      const { hostId } = this;
+      this.hostId = null;
+      this.game.updateSettings({ narrator: true });
+      this.game.removePlayer(hostId);
+      this.changed();
+      return {};
+    }
+    const result = this.sitDown(this.hostName);
+    if (result.error) {
+      this.changed();
+      return result;
+    }
+    this.settings({ narrator: false });
+    return {};
+  }
+
+  /** Passes a decision of the narrator on to the rules. */
+  direct(method, ...args) {
+    if (!['give', 'setAlive', 'decide', 'callRunoff', 'declareWinner'].includes(method)) return;
+    if (this.game[method](...args)) this.changed();
+  }
+
   start() {
     const result = this.game.start();
     if (!result.error) this.changed();
@@ -173,11 +203,21 @@ export class Host {
     if (this.game.tick()) this.changed();
   }
 
+  hostView() {
+    if (this.hostId) return this.viewFor(this.hostId);
+    return this.complete(this.game.narratorView());
+  }
+
   viewFor(playerId) {
     const view = this.game.viewFor(playerId);
-    if (!view) return null;
+    return view && this.complete(view);
+  }
+
+  /** Adds what the rules do not know: the code, the host and who is online. */
+  complete(view) {
     view.code = this.code;
     view.hostId = this.hostId;
+    view.hostName = this.hostName;
     for (const p of view.players) p.online = p.id === this.hostId || this.links.has(p.id);
     return view;
   }
@@ -189,6 +229,6 @@ export class Host {
   changed() {
     this.onSave(this.snapshot());
     for (const playerId of this.links.keys()) this.sendView(playerId);
-    this.onView(this.viewFor(this.hostId));
+    this.onView(this.hostView());
   }
 }

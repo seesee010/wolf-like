@@ -3,7 +3,7 @@
 
 const de = {
   htmlTitle: 'wolf-like: Werwolf am Handy',
-  tagline: 'Werwolf für eure Runde. Jeder spielt am eigenen Handy, niemand muss Spielleiter sein.',
+  tagline: 'Werwolf für eure Runde. Jeder spielt am eigenen Handy, einen Spielleiter braucht ihr nicht.',
   yourName: 'Dein Name',
   inviteCode: 'Einladungscode',
   join: 'Mitspielen',
@@ -98,6 +98,70 @@ const de = {
     guard: 'Jede Nacht schützt du eine Person vor den Werwölfen, auch dich selbst. Nur nicht zweimal hintereinander dieselbe.',
   },
 
+  narrator: {
+    option: 'Ich leite das Spiel',
+    optionHint: 'Du spielst nicht mit, siehst alle Rollen und entscheidest, wer stirbt.',
+    runs: (name) => `${name} leitet das Spiel und spielt nicht mit.`,
+    lobbyHint: 'Tippe auf einen Namen, um eine Rolle zu vergeben. Wer keine bekommt, zieht eine aus der Liste unten.',
+    chance: 'Zufall',
+    giveRole: 'Welche Rolle soll diese Person bekommen?',
+    changeRole: 'Rolle ändern',
+    declareDead: 'Für tot erklären',
+    declareAlive: 'Wieder zum Leben erwecken',
+    dies: 'stirbt',
+    decides: (name) => `${name} entscheidet, wie es weitergeht.`,
+    lead: {
+      roles: () => 'Alle schauen nach, wer sie sind.',
+      night: () => 'Das Dorf schläft. Du siehst, wer was tut.',
+      late: () => 'Jetzt ist die Hexe dran. Alle anderen tippen zur Tarnung mit.',
+      day: () => 'Das Dorf redet. Starte die Abstimmung, wenn genug gesagt ist.',
+      vote: () => 'Das Dorf stimmt ab.',
+      runoff: () => 'Das Dorf stimmt noch einmal ab.',
+      hunter: (name) => `${name} darf noch einen letzten Schuss abgeben.`,
+      verdict: () => 'Das Urteil ist verkündet.',
+    },
+    review: {
+      night: 'Wer stirbt in dieser Nacht? Der Vorschlag folgt den Regeln, du entscheidest.',
+      vote: 'Wer stirbt nach dieser Abstimmung? Der Vorschlag folgt den Regeln, du entscheidest.',
+    },
+    voteResult: (tie, name) => {
+      if (tie) return 'Gleichstand';
+      return name ? `Die meisten Stimmen hat ${name}.` : 'Niemand hat eine Stimme bekommen.';
+    },
+    next: {
+      roles: 'Nacht beginnen',
+      night: 'Weiter',
+      late: 'Nacht beenden',
+      day: 'Abstimmung starten',
+      vote: 'Stimmen auszählen',
+      runoff: 'Stimmen auszählen',
+      hunter: 'Weiter',
+      verdict: 'Nacht beginnen',
+    },
+    announce: 'Verkünden',
+    runoff: 'Stichwahl',
+    tapHint: 'Tippe auf einen Namen, um die Rolle zu ändern oder jemanden für tot oder lebendig zu erklären.',
+    byTheRules: (wins) => `Nach den Regeln wäre das Spiel jetzt aus: ${wins}.`,
+    finish: 'Spiel beenden',
+    endGame: 'Spiel beenden und Sieger bestimmen',
+    thinking: 'überlegt noch',
+    isReady: 'ist fertig',
+    abstains: 'enthält sich',
+    nothing: 'braut nichts',
+    heals: 'heilt das Opfer',
+    poisons: (name) => `vergiftet ${name}`,
+    does: {
+      hunt: (name) => `jagt ${name}`,
+      see: (name) => `durchschaut ${name}`,
+      guard: (name) => `beschützt ${name}`,
+      couple: (names) => `verkuppelt ${names}`,
+      suspect: (name) => `misstraut ${name}`,
+      trust: (name) => `vertraut ${name}`,
+      shoot: (name) => `schießt auf ${name}`,
+      vote: (name) => `stimmt gegen ${name}`,
+    },
+  },
+
   phase: {
     roles: 'Dämmerung',
     night: (n) => `Nacht ${n}`,
@@ -107,6 +171,7 @@ const de = {
     runoff: 'Stichwahl',
     hunter: 'Letzter Schuss',
     verdict: 'Urteil',
+    review: 'Entscheidung',
     end: 'Spielende',
   },
 
@@ -150,6 +215,7 @@ const de = {
 
   nobodyDied: 'Alle haben die Nacht überlebt.',
   died: {
+    fate: (name) => `${name} ist gestorben.`,
     night: (name) => `${name} hat die Nacht nicht überlebt.`,
     vote: (name) => `Das Dorf hat ${name} verurteilt.`,
     love: (name) => `${name} stirbt an gebrochenem Herzen.`,
@@ -209,6 +275,7 @@ const de = {
     'Am Morgen erfahrt ihr, wer gestorben ist und wovon das Dorf geträumt hat. Dann diskutiert ihr und stimmt ab, wen ihr verurteilt.',
     'Das Dorf gewinnt, wenn kein Werwolf mehr lebt. Die Werwölfe gewinnen, wenn sie so viele sind wie der Rest.',
     'Das Handy des Gastgebers leitet das Spiel. Lasst dort die Seite offen.',
+    'Der Gastgeber kann das Spiel auch leiten statt mitzuspielen. Dann vergibt er Rollen, bestimmt das Tempo und entscheidet, wer stirbt.',
   ],
 };
 
@@ -309,6 +376,70 @@ const en = {
     guard: 'Every night you protect one person from the werewolves, yourself included. Just not the same one twice in a row.',
   },
 
+  narrator: {
+    option: 'I run the game',
+    optionHint: 'You do not play, you see all roles and decide who dies.',
+    runs: (name) => `${name} runs the game and does not play.`,
+    lobbyHint: 'Tap a name to give out a role. Everyone without one draws from the list below.',
+    chance: 'Chance',
+    giveRole: 'Which role should this person get?',
+    changeRole: 'Change the role',
+    declareDead: 'Declare dead',
+    declareAlive: 'Bring back to life',
+    dies: 'dies',
+    decides: (name) => `${name} decides what happens next.`,
+    lead: {
+      roles: () => 'Everyone finds out who they are.',
+      night: () => 'The village sleeps. You see who does what.',
+      late: () => 'It is the turn of the witch. Everyone else taps along as a cover.',
+      day: () => 'The village is talking. Start the vote when enough has been said.',
+      vote: () => 'The village votes.',
+      runoff: () => 'The village votes once more.',
+      hunter: (name) => `${name} may fire one last shot.`,
+      verdict: () => 'The verdict has been announced.',
+    },
+    review: {
+      night: 'Who dies tonight? The suggestion follows the rules, you decide.',
+      vote: 'Who dies after this vote? The suggestion follows the rules, you decide.',
+    },
+    voteResult: (tie, name) => {
+      if (tie) return 'A tie';
+      return name ? `${name} got the most votes.` : 'Nobody got a vote.';
+    },
+    next: {
+      roles: 'Begin the night',
+      night: 'Continue',
+      late: 'End the night',
+      day: 'Start the vote',
+      vote: 'Count the votes',
+      runoff: 'Count the votes',
+      hunter: 'Continue',
+      verdict: 'Begin the night',
+    },
+    announce: 'Announce',
+    runoff: 'Runoff',
+    tapHint: 'Tap a name to change the role or to declare somebody dead or alive.',
+    byTheRules: (wins) => `By the rules the game would be over now: ${wins}.`,
+    finish: 'End the game',
+    endGame: 'End the game and name the winner',
+    thinking: 'is still thinking',
+    isReady: 'is ready',
+    abstains: 'abstains',
+    nothing: 'brews nothing',
+    heals: 'heals the victim',
+    poisons: (name) => `poisons ${name}`,
+    does: {
+      hunt: (name) => `hunts ${name}`,
+      see: (name) => `sees through ${name}`,
+      guard: (name) => `protects ${name}`,
+      couple: (names) => `couples ${names}`,
+      suspect: (name) => `distrusts ${name}`,
+      trust: (name) => `trusts ${name}`,
+      shoot: (name) => `shoots at ${name}`,
+      vote: (name) => `votes against ${name}`,
+    },
+  },
+
   phase: {
     roles: 'Nightfall',
     night: (n) => `Night ${n}`,
@@ -318,6 +449,7 @@ const en = {
     runoff: 'Runoff',
     hunter: 'Last shot',
     verdict: 'Verdict',
+    review: 'Decision',
     end: 'Game over',
   },
 
@@ -361,6 +493,7 @@ const en = {
 
   nobodyDied: 'Everyone survived the night.',
   died: {
+    fate: (name) => `${name} has died.`,
     night: (name) => `${name} did not survive the night.`,
     vote: (name) => `The village condemned ${name}.`,
     love: (name) => `${name} dies of a broken heart.`,
@@ -420,6 +553,7 @@ const en = {
     'In the morning you learn who died and what the village dreamt. Then you discuss and vote on who to condemn.',
     'The village wins when no werewolf is alive. The werewolves win when there are as many of them as of the rest.',
     "The host's phone runs the game. Keep the page open there.",
+    'The host can also run the game instead of playing. Then the host gives out roles, sets the pace and decides who dies.',
   ],
 };
 

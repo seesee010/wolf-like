@@ -13,6 +13,8 @@ export const NAME_LENGTH = 16;
 export const NIGHT_SECONDS = [30, 45, 60, 90];
 export const DAY_MINUTES = [1, 2, 3, 5, 8, 0]; // 0 means no limit
 
+export const WINNERS = ['village', 'werewolves', 'lovers', 'nobody'];
+
 const SECONDS = { roles: 60, vote: 60, runoff: 45, hunter: 40, verdict: 25 };
 // A dream is only told if at least this many people had the same one.
 const DREAM_MINIMUM = 2;
@@ -39,6 +41,27 @@ export function countsProblem(counts, n) {
   return null;
 }
 
+/**
+ * The cards for the players a narrator has not given a role to. Roles that were
+ * given out are taken from the deck. If too few players are left for the rest,
+ * the werewolves come first.
+ */
+function openCards(counts, given, open) {
+  const cards = ROLES.flatMap((role) => {
+    const used = given.filter((g) => g === role).length;
+    return Array(Math.max(0, (counts[role] ?? 0) - used)).fill(role);
+  }).slice(0, open);
+  while (cards.length < open) cards.push('villager');
+  return cards;
+}
+
+/** Like `countsProblem`, but a narrator may break the balance on purpose. */
+export function narratorProblem(counts, given, n) {
+  if (n < MIN_PLAYERS) return 'tooFewPlayers';
+  const deck = [...given, ...openCards(counts, given, n - given.length)];
+  return deck.includes('werewolf') ? null : 'noWerewolf';
+}
+
 function cleanCounts(raw) {
   const counts = {};
   const wolves = Math.trunc(Number(raw?.werewolf));
@@ -60,8 +83,11 @@ export class Game {
       round: 0,
       nextId: 1,
       players: [],
-      settings: { auto: true, counts: suggestedCounts(0), night: 45, day: 3, reveal: true },
+      given: {},
+      settings: { auto: true, counts: suggestedCounts(0), night: 45, day: 3, reveal: true, narrator: false },
     };
+    // A game that was saved by an older version of this file.
+    this.state.given ??= {};
   }
 
   // ---------------------------------------------------------------- lobby
@@ -104,6 +130,7 @@ export class Game {
     if (!player) return false;
     if (s.phase === 'lobby') {
       s.players = s.players.filter((p) => p !== player);
+      delete s.given[id];
       this.refreshCounts();
       return true;
     }
@@ -118,7 +145,7 @@ export class Game {
     const wasShooting = s.phase === 'hunter' && s.hunters[0] === id;
     s.hunters = s.hunters.filter((h) => h !== id);
     const winner = this.findWinner();
-    if (winner && s.hunters.length === 0) {
+    if (winner && s.hunters.length === 0 && !this.narrated) {
       this.finish(winner);
       return true;
     }
@@ -146,6 +173,10 @@ export class Game {
     if (NIGHT_SECONDS.includes(patch.night)) s.settings.night = patch.night;
     if (DAY_MINUTES.includes(patch.day)) s.settings.day = patch.day;
     if (typeof patch.reveal === 'boolean') s.settings.reveal = patch.reveal;
+    if (typeof patch.narrator === 'boolean') {
+      s.settings.narrator = patch.narrator;
+      s.given = {};
+    }
     this.refreshCounts();
     return true;
   }
@@ -153,16 +184,19 @@ export class Game {
   start() {
     const s = this.state;
     if (s.phase !== 'lobby') return { error: 'gameRunning' };
-    const problem = countsProblem(s.settings.counts, s.players.length);
+    const { counts } = s.settings;
+    const given = this.narrated ? Object.values(s.given) : [];
+    const problem = this.narrated
+      ? narratorProblem(counts, given, s.players.length)
+      : countsProblem(counts, s.players.length);
     if (problem) return { error: problem };
 
-    const deck = Object.entries(s.settings.counts).flatMap(([role, n]) => Array(n).fill(role));
-    while (deck.length < s.players.length) deck.push('villager');
+    const deck = openCards(counts, given, s.players.length - given.length);
     this.shuffle(deck);
-    s.players.forEach((p, i) => {
-      p.role = deck[i];
+    for (const p of s.players) {
+      p.role = (this.narrated && s.given[p.id]) || deck.pop();
       p.alive = true;
-    });
+    }
     s.round = 0;
     s.lovers = null;
     s.potions = { heal: true, poison: true };
@@ -174,6 +208,9 @@ export class Game {
     s.candidates = null;
     s.firstVotes = null;
     s.winner = null;
+    s.review = null;
+    s.unreported = [];
+    s.lateNights = false;
     this.enter('roles', SECONDS.roles);
     return {};
   }
@@ -189,6 +226,7 @@ export class Game {
     }
     s.phase = 'lobby';
     s.deadline = null;
+    s.given = {};
     this.refreshCounts();
     return true;
   }
@@ -202,8 +240,10 @@ export class Game {
 
   // --------------------------------------------------------------- phases
 
-  enter(phase, seconds) {
+  enter(phase, limit) {
     const s = this.state;
+    // A narrator sets the pace.
+    const seconds = this.narrated ? 0 : limit;
     s.phase = phase;
     s.choices = {};
     s.total = seconds ? seconds * 1000 : null;
@@ -221,13 +261,14 @@ export class Game {
   /** The people the current phase is waiting for. */
   get actors() {
     const s = this.state;
-    if (s.phase === 'lobby' || s.phase === 'end') return [];
+    if (s.phase === 'lobby' || s.phase === 'end' || s.phase === 'review') return [];
     if (s.phase === 'hunter') return [this.player(s.hunters[0])];
     return this.alive;
   }
 
   advanceIfDone() {
     const s = this.state;
+    if (this.narrated) return;
     const { actors } = this;
     if (actors.length === 0) return;
     if (!actors.every((p) => s.choices[p.id]?.done)) return;
@@ -303,7 +344,8 @@ export class Game {
     s.night.suspect = this.dream();
     // The late night takes place even if the witch is dead or out of potions.
     // Skipping it would tell everybody.
-    if (s.settings.counts.witch) {
+    if (s.players.some((p) => p.role === 'witch')) s.lateNights = true;
+    if (s.lateNights) {
       this.enter('late', s.settings.night);
       return;
     }
@@ -338,6 +380,11 @@ export class Game {
 
   dawn(deaths) {
     const s = this.state;
+    if (this.narrated) {
+      const { suspect, trust } = s.night;
+      this.propose({ kind: 'night', suspect, trust }, deaths);
+      return;
+    }
     s.report = {
       kind: 'night',
       deaths: [],
@@ -357,19 +404,30 @@ export class Game {
       votes[p.id] = choice?.done ? choice.targets[0] ?? null : null;
     }
     const { ids } = leaders(Object.values(votes).filter(Boolean));
-    if (ids.length > 1 && s.phase === 'vote') {
-      s.candidates = ids;
-      s.firstVotes = votes;
-      this.enter('runoff', SECONDS.runoff);
+    const tie = ids.length > 1;
+    if (this.narrated) {
+      const tied = tie && s.phase === 'vote' ? ids : null;
+      this.propose({ kind: 'vote', votes, tie, tied }, tie ? [] : ids);
       return;
     }
-    s.report = { kind: 'vote', deaths: [], votes, tie: ids.length > 1 };
+    if (tie && s.phase === 'vote') {
+      this.startRunoff(ids, votes);
+      return;
+    }
+    s.report = { kind: 'vote', deaths: [], votes, tie };
     s.after = 'verdict';
     if (ids.length === 1) this.kill(ids, 'vote');
     this.afterDeaths();
   }
 
-  kill(ids, cause) {
+  startRunoff(ids, votes) {
+    const s = this.state;
+    s.candidates = ids;
+    s.firstVotes = votes;
+    this.enter('runoff', SECONDS.runoff);
+  }
+
+  kill(ids, cause, { lovers = true } = {}) {
     const s = this.state;
     for (const id of ids) {
       const player = id ? this.player(id) : null;
@@ -377,7 +435,7 @@ export class Game {
       player.alive = false;
       s.report.deaths.push({ id, cause });
       if (player.role === 'hunter') s.hunters.push(id);
-      if (s.lovers?.includes(id)) this.kill(s.lovers, 'love');
+      if (lovers && s.lovers?.includes(id)) this.kill(s.lovers, 'love');
     }
   }
 
@@ -385,12 +443,13 @@ export class Game {
     const s = this.state;
     const winner = this.findWinner();
     // A shot can still turn the game around, unless no werewolf is left.
-    if (s.hunters.length > 0 && this.alive.length > 0 && winner !== 'village') {
+    const over = winner === 'village' && !this.narrated;
+    if (s.hunters.length > 0 && this.alive.length > 0 && !over) {
       this.enter('hunter', SECONDS.hunter);
       return;
     }
     s.hunters = [];
-    if (winner) {
+    if (winner && !this.narrated) {
       this.finish(winner);
       return;
     }
@@ -429,6 +488,146 @@ export class Game {
   finish(winner) {
     this.state.winner = winner;
     this.enter('end', 0);
+  }
+
+  // ------------------------------------------------------------- narrator
+  //
+  // With a narrator the host does not play. Nothing moves on by itself, and the
+  // rules only make suggestions. All of these return whether something changed.
+
+  get narrated() {
+    return Boolean(this.state.settings.narrator);
+  }
+
+  get running() {
+    return this.narrated && !['lobby', 'end'].includes(this.state.phase);
+  }
+
+  /** Gives a role to a player, or takes it back (`null` means chance). */
+  give(id, role) {
+    const s = this.state;
+    const player = this.player(id);
+    if (!this.narrated || !player || player.left) return false;
+    if (s.phase === 'lobby') {
+      if (role === null) return delete s.given[id];
+      if (!ROLES.includes(role)) return false;
+      if (SINGLE_ROLES.includes(role)) {
+        for (const p of s.players) if (s.given[p.id] === role) delete s.given[p.id];
+      }
+      s.given[id] = role;
+      return true;
+    }
+    if (!this.running || !ROLES.includes(role) || player.role === role) return false;
+    // The rules know every special role once, so its holder takes the old one.
+    const holder = SINGLE_ROLES.includes(role) && this.alive.find((p) => p.role === role);
+    if (holder) {
+      holder.role = player.role;
+      delete s.choices[holder.id];
+    }
+    player.role = role;
+    delete s.choices[id];
+    return true;
+  }
+
+  /** Exactly this player dies or comes back. No shot, no broken heart. */
+  setAlive(id, alive) {
+    const s = this.state;
+    const player = this.player(id);
+    if (!this.running || !player || player.left || player.alive === alive) return false;
+    player.alive = alive;
+    delete s.choices[id];
+    // Outside of these phases nobody sees the report, so it waits for the next.
+    const shown = ['day', 'hunter', 'verdict'].includes(s.phase);
+    const list = shown ? s.report.deaths : s.unreported;
+    if (!alive) {
+      list.push({ id, cause: 'fate' });
+      return true;
+    }
+    s.unreported = s.unreported.filter((d) => d.id !== id);
+    if (s.report) s.report.deaths = s.report.deaths.filter((d) => d.id !== id);
+    s.hunters = s.hunters.filter((h) => h !== id);
+    if (s.phase === 'hunter' && s.hunters.length === 0) this.afterDeaths();
+    return true;
+  }
+
+  /** Puts what would happen by the rules in front of the narrator. */
+  propose(review, ids) {
+    const s = this.state;
+    const deaths = [];
+    const add = (id, cause) => {
+      if (!this.player(id)?.alive || deaths.some((d) => d.id === id)) return;
+      deaths.push({ id, cause });
+      if (s.lovers?.includes(id)) add(s.lovers.find((l) => l !== id), 'love');
+    };
+    for (const id of ids) if (id) add(id, review.kind);
+    s.review = { ...review, deaths };
+    this.enter('review', 0);
+  }
+
+  /** The narrator's word: these players die, whatever the rules suggested. */
+  decide(ids) {
+    const s = this.state;
+    if (!this.narrated || s.phase !== 'review' || !Array.isArray(ids)) return false;
+    const { deaths, tied, ...report } = s.review;
+    s.report = { ...report, deaths: s.unreported };
+    s.unreported = [];
+    s.review = null;
+    s.after = report.kind === 'night' ? 'day' : 'verdict';
+    for (const id of new Set(ids)) {
+      let cause = deaths.find((d) => d.id === id)?.cause ?? 'fate';
+      // Nobody dies of a broken heart if the other one is spared.
+      if (cause === 'love' && !s.lovers?.every((l) => ids.includes(l))) cause = 'fate';
+      this.kill([id], cause, { lovers: false });
+    }
+    this.afterDeaths();
+    return true;
+  }
+
+  callRunoff() {
+    const s = this.state;
+    if (s.phase !== 'review' || !s.review.tied) return false;
+    const { tied, votes } = s.review;
+    s.review = null;
+    this.startRunoff(tied, votes);
+    return true;
+  }
+
+  declareWinner(winner) {
+    if (!this.running || !WINNERS.includes(winner)) return false;
+    this.finish(winner);
+    return true;
+  }
+
+  /** The narrator sees everything. */
+  narratorView() {
+    const s = this.state;
+    const inGame = s.phase !== 'lobby';
+    const { actors } = this;
+    return {
+      narrating: true,
+      phase: s.phase,
+      round: s.round,
+      settings: s.settings,
+      me: { id: null, name: null, role: null, alive: false },
+      players: s.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        alive: p.alive,
+        left: p.left,
+        role: inGame ? p.role : s.given[p.id] ?? null,
+        task: inGame ? this.promptFor(p.id)?.kind ?? null : null,
+        choice: (inGame && s.choices[p.id]) || null,
+      })),
+      total: null,
+      remaining: null,
+      waiting: { done: actors.filter((p) => s.choices[p.id]?.done).length, of: actors.length },
+      report: inGame ? s.report : null,
+      review: inGame ? s.review : null,
+      lovers: inGame ? s.lovers : null,
+      hunter: s.phase === 'hunter' ? s.hunters[0] : null,
+      winner: s.winner,
+      suggestion: this.running ? this.findWinner() : null,
+    };
   }
 
   mostFrequent(ids) {
@@ -523,7 +722,7 @@ export class Game {
     }
     s.choices[id] = choice;
     if (prompt.kind === 'see') {
-      s.seen.push({ round: s.round, id: targets[0], wolf: this.player(targets[0]).role === 'werewolf' });
+      s.seen.push({ by: id, round: s.round, id: targets[0], wolf: this.player(targets[0]).role === 'werewolf' });
     }
     this.advanceIfDone();
     return true;
@@ -553,9 +752,11 @@ export class Game {
     view.waiting = { done: actors.filter((p) => s.choices[p.id]?.done).length, of: actors.length };
     view.report = s.report;
     view.winner = s.winner;
+    if (s.phase === 'review') view.reviewOf = s.review.kind;
+    view.loveNews = s.phase === 'day' && s.round === 1 && s.players.some((p) => p.role === 'cupid');
     if (s.phase === 'runoff') view.firstVotes = s.firstVotes;
     if (s.phase === 'hunter') view.hunter = s.hunters[0];
-    if (me.role === 'seer') view.seen = s.seen;
+    if (me.role === 'seer') view.seen = s.seen.filter((x) => x.by === id).map(({ by, ...x }) => x);
     if (s.lovers?.includes(id)) view.lover = s.lovers.find((l) => l !== id);
     if (s.phase === 'end') view.lovers = s.lovers;
     if (s.phase === 'night' && me.role === 'werewolf' && me.alive) {

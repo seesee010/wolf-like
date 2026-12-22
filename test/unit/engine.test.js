@@ -1,17 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, MAX_PLAYERS, countsProblem, suggestedCounts } from '../../js/engine.js';
-
-/** A small seeded generator, so a failing random game can be repeated. */
-function seeded(seed) {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
+import { seeded } from './random.js';
 
 /** Starts a game with fixed roles. Players are p1, p2, ... in that order. */
 function setup(roles, settings = {}) {

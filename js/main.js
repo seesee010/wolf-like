@@ -7,6 +7,7 @@ import { Host } from './host.js';
 import { TEXTS, pickLanguage } from './i18n.js';
 import { Doorway, Guest } from './link.js';
 import { Scene } from './scene.js';
+import { personDialog } from './narrator.js';
 import * as ui from './ui.js';
 
 const KEEP_FOR = 6 * 60 * 60 * 1000;
@@ -45,6 +46,7 @@ class App {
     this.room = null;
     this.picked = [];
     this.heal = false;
+    this.dying = new Set(); // what the narrator is about to announce
     this.seen = false;
     this.holding = null;
     $('menu-button').addEventListener('click', () => this.openMenu());
@@ -233,6 +235,7 @@ class App {
       this.moment = moment;
       this.picked = view.choice?.targets ?? [];
       this.heal = false;
+      this.dying = new Set(view.review?.deaths.map((d) => d.id));
       if (view.phase === 'lobby') this.seen = false;
       if (view.phase !== 'roles' && view.phase !== 'lobby') this.seen = true;
       this.letGo();
@@ -259,6 +262,11 @@ class App {
       if (!chosen || !choice) this.act({ targets: [id], done: false });
     }
     this.render();
+  }
+
+  narrate(on) {
+    const { error } = this.room.narrate(on);
+    if (error) this.toast(this.t.errors[error]);
   }
 
   confirm() {
@@ -411,6 +419,10 @@ class App {
 
   openMenu() {
     if (this.view) this.openDialog(ui.menu(this));
+  }
+
+  openPerson(id) {
+    this.openDialog(personDialog(this, id));
   }
 
   closeDialog() {

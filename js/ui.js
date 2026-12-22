@@ -1,10 +1,13 @@
 // The screens. Every function takes the app and returns what to show:
 // { title, body: [elements], bar: [elements] }
 
-import { DAY_MINUTES, MIN_PLAYERS, NIGHT_SECONDS, ROLES, SINGLE_ROLES, countsProblem } from './engine.js';
+import {
+  DAY_MINUTES, MIN_PLAYERS, NIGHT_SECONDS, ROLES, SINGLE_ROLES, countsProblem, narratorProblem,
+} from './engine.js';
 import { inviteLink } from './code.js';
 import { h, svg } from './dom.js';
 import { roleIcon } from './icons.js';
+import { narrator, winnerButtons } from './narrator.js';
 import { qrPath } from './qr.js';
 
 const button = (label, onclick, props = {}) => h('button', { type: 'button', onclick, ...props }, label);
@@ -112,8 +115,10 @@ export function lobby(app) {
   const { t, view, isHost } = app;
   const { players, settings } = view;
   const { path, size } = qrPath(inviteLink(view.code));
-  const problem = countsProblem(settings.counts, players.length);
-  const hostName = players.find((p) => p.id === view.hostId)?.name;
+  const { hostName, narrating } = view;
+  const problem = narrating
+    ? narratorProblem(settings.counts, players.map((p) => p.role).filter(Boolean), players.length)
+    : countsProblem(settings.counts, players.length);
 
   const invite = h(
     'section',
@@ -137,10 +142,19 @@ export function lobby(app) {
     'section',
     null,
     h('h2', null, t.players(players.length)),
+    !narrating && settings.narrator && h('p', null, t.narrator.runs(hostName)),
+    narrating && h('p', null, t.narrator.lobbyHint),
     h('ul', { class: 'people' }, players.map((p) => h(
       'li',
       { class: p.online ? null : 'offline' },
-      h('span', { class: 'name' }, p.name),
+      narrating
+        ? h(
+          'button',
+          { type: 'button', class: 'person', 'data-key': `person-${p.id}`, onclick: () => app.openPerson(p.id) },
+          p.role && roleIcon(p.role),
+          h('span', null, h('span', { class: 'name' }, p.name), h('small', null, p.role ? t.role[p.role] : t.narrator.chance)),
+        )
+        : h('span', { class: 'name' }, p.name),
       h('span', { class: 'note' }, personNote(app, p)),
       isHost && p.id !== view.hostId
         && button(t.remove, () => app.room.remove(p.id), { class: 'small quiet', 'aria-label': t.removePlayer(p.name) }),
@@ -149,7 +163,7 @@ export function lobby(app) {
 
   return {
     title: t.village,
-    body: [invite, people, roleList(app), options(app)],
+    body: [invite, narratorSwitch(app), people, roleList(app), options(app)],
     bar: [
       isHost
         ? primary(problem ? t.problems[problem](players.length) : t.start, () => app.room.start(), {
@@ -159,6 +173,23 @@ export function lobby(app) {
         : h('p', { class: 'wait', role: 'status' }, t.waitForStart(hostName)),
     ],
   };
+}
+
+function narratorSwitch(app) {
+  const { t, view, isHost } = app;
+  if (!isHost) return null;
+  return h(
+    'label',
+    { class: 'option' },
+    h('span', null, h('b', null, t.narrator.option), h('small', { class: 'below' }, t.narrator.optionHint)),
+    h('input', {
+      type: 'checkbox',
+      class: 'switch',
+      'data-key': 'narrator',
+      checked: Boolean(view.narrating),
+      onchange: (e) => app.narrate(e.target.checked),
+    }),
+  );
 }
 
 function personNote({ t, view }, p) {
@@ -236,8 +267,8 @@ function options(app) {
     'section',
     null,
     h('h2', null, t.options),
-    select('night', t.nightTime, NIGHT_SECONDS, night, t.seconds),
-    select('day', t.dayTime, DAY_MINUTES, day, (m) => (m === 0 ? t.noLimit : t.minutes(m))),
+    !view.narrating && select('night', t.nightTime, NIGHT_SECONDS, night, t.seconds),
+    !view.narrating && select('day', t.dayTime, DAY_MINUTES, day, (m) => (m === 0 ? t.noLimit : t.minutes(m))),
     h(
       'label',
       { class: 'option' },
@@ -257,10 +288,11 @@ function options(app) {
 
 export function game(app) {
   const { t, view } = app;
+  if (view.narrating && view.phase !== 'end') return narrator(app, { nightReport, voteReport, voteList });
   const name = t.phase[view.phase];
   const title = typeof name === 'function' ? name(view.round) : name;
   const screens = {
-    roles: rolesScreen, night: nameScreen, late: nameScreen, day, vote: nameScreen, runoff: nameScreen, hunter, verdict, end,
+    roles: rolesScreen, night: nameScreen, late: nameScreen, day, vote: nameScreen, runoff: nameScreen, hunter, verdict, review, end,
   };
   const screen = screens[view.phase](app);
   // The dead only watch. The hunter still has a shot and so still has a prompt.
@@ -271,6 +303,10 @@ export function game(app) {
 
 const nameOf = (view, id) => view.players.find((p) => p.id === id)?.name ?? '?';
 const names = (view, ids) => ids.map((id) => nameOf(view, id)).join(', ');
+
+function review({ t, view }) {
+  return { public: h('p', { class: 'lead', role: 'status' }, t.narrator.decides(view.hostName)) };
+}
 
 function progress({ t, view }) {
   return h('p', { class: 'progress', role: 'status' }, t.waitingFor(view.waiting.done, view.waiting.of));
@@ -440,7 +476,7 @@ function nightReport(app) {
     report.deaths.length > 0 ? deaths(app) : h('p', null, h('b', null, t.nobodyDied)),
     report.suspect && h('p', null, t.dreamSuspect(nameOf(view, report.suspect))),
     report.trust && h('p', null, t.dreamTrust(nameOf(view, report.trust))),
-    view.phase === 'day' && view.round === 1 && view.settings.counts.cupid > 0 && h('p', null, t.loveNews),
+    view.loveNews && h('p', null, t.loveNews),
   );
 }
 
@@ -533,7 +569,6 @@ function cast({ t, view }) {
 
 function end(app) {
   const { t, view, isHost } = app;
-  const hostName = nameOf(view, view.hostId);
   return {
     public: [
       h('h2', { class: 'winner' }, t.wins[view.winner]),
@@ -546,7 +581,7 @@ function end(app) {
     bar: [
       isHost
         ? primary(t.playAgain, () => app.room.again(), { 'data-key': 'again' })
-        : h('p', { class: 'wait', role: 'status' }, t.waitForAgain(hostName)),
+        : h('p', { class: 'wait', role: 'status' }, t.waitForAgain(view.hostName)),
     ],
   };
 }
@@ -579,11 +614,11 @@ export function menu(app) {
     isHost && h(
       'div',
       { class: 'stack' },
-      playing && button(t.skip, () => {
+      playing && !view.narrating && button(t.skip, () => {
         app.closeDialog();
         app.room.skip();
       }),
-      playing && others.length > 0 && h(
+      playing && !view.narrating && others.length > 0 && h(
         'details',
         null,
         h('summary', null, t.removeSomebody),
@@ -591,6 +626,12 @@ export function menu(app) {
           app.closeDialog();
           app.room.remove(p.id);
         }))),
+      ),
+      playing && view.narrating && h(
+        'details',
+        null,
+        h('summary', null, t.narrator.endGame),
+        h('div', { class: 'stack' }, winnerButtons(app)),
       ),
       playing && app.sure('lobby', t.backToLobby, () => {
         app.closeDialog();
