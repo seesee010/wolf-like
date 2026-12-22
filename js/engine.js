@@ -70,6 +70,18 @@ function cleanCounts(raw) {
   return counts;
 }
 
+/** The name, tidied up and with a number if one of the players has it already. */
+export function freeName(rawName, players) {
+  const name = [...String(rawName ?? '').replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('').trim();
+  if (!name) return '';
+  const taken = new Set(players.map((p) => p.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  for (let i = 2; ; i += 1) {
+    const candidate = `${name} ${i}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
 function secureRandom() {
   return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 }
@@ -104,24 +116,13 @@ export class Game {
     const s = this.state;
     if (s.phase !== 'lobby') return { error: 'gameRunning' };
     if (s.players.length >= MAX_PLAYERS) return { error: 'gameFull' };
-    const name = this.freeName(rawName);
+    const name = freeName(rawName, s.players);
     if (!name) return { error: 'nameMissing' };
     const player = { id: `p${s.nextId}`, name, role: null, alive: true };
     s.nextId += 1;
     s.players.push(player);
     this.refreshCounts();
     return { player };
-  }
-
-  freeName(rawName) {
-    const name = [...String(rawName ?? '').replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('').trim();
-    if (!name) return '';
-    const taken = new Set(this.state.players.map((p) => p.name.toLowerCase()));
-    if (!taken.has(name.toLowerCase())) return name;
-    for (let i = 2; ; i += 1) {
-      const candidate = `${name} ${i}`;
-      if (!taken.has(candidate.toLowerCase())) return candidate;
-    }
   }
 
   removePlayer(id) {

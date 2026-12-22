@@ -7,6 +7,8 @@ import { h, svg } from './dom.js';
 const SKIES = {
   home: 'night',
   busy: 'night',
+  sheets: 'night',
+  sheet: 'day',
   lobby: 'day',
   roles: 'dusk',
   night: 'night',
@@ -83,7 +85,7 @@ export class Scene {
     this.setTime(1);
   }
 
-  /** @param {object|null} view  the player's view, or null outside of a village */
+  /** @param {object|null} view  the player's view or a narrator's sheet, or null without a village */
   show(place, title, view) {
     const sky = SKIES[place] ?? (place === 'end' ? END_SKIES[view.winner] : REVIEW_SKIES[view.review?.kind ?? view.reviewOf]);
     document.documentElement.dataset.sky = sky;

@@ -95,6 +95,7 @@ export function home(app) {
       ),
       h('p', { class: 'or' }, t.or),
       primary(t.openVillage, () => app.open(), { 'data-key': 'open' }),
+      button(t.sheet.open, () => app.go('sheets'), { 'data-key': 'sheets' }),
       links,
     ],
   };

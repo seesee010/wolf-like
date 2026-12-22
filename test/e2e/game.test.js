@@ -152,3 +152,56 @@ test('the QR code leads into the village', async () => {
   const { qrPath } = await import('../../js/qr.js');
   assert.equal(await host.getAttribute('.qr path', 'd'), qrPath(`${world.base}#${code}`).path);
 });
+
+test('a narrator without phones keeps a sheet and uses it again', async () => {
+  const page = await world.openPhone();
+  await page.goto(world.base);
+  await page.click('[data-key="sheets"]');
+  await page.fill('[data-key="new-sheet"]', 'Freitagsrunde');
+  await page.click('[data-key="new-sheet-ok"]');
+  await page.fill('[data-key="new-names"]', 'Graf Zahn, <b>Lotte</b>, Rabenmutter');
+  await page.press('[data-key="new-names"]', 'Enter');
+  const row = (name) => page.locator(`.sheet li:has(.name:text-is("${name}"))`);
+  const press = (name, label) => row(name).locator('.marks button', { hasText: label }).click();
+  assert.equal(await page.locator('.sheet li').count(), 3);
+  assert.equal(await page.inputValue('[data-key="new-names"]'), '');
+
+  await row('Graf Zahn').locator('.person').click();
+  await page.click('.role-choice button:has-text("Werwolf")');
+  await row('Rabenmutter').locator('.person').click();
+  await page.fill('[data-key="own-role"]', 'Kräuterfrau');
+  await page.click('[data-key="own-role-ok"]');
+  await row('Rabenmutter').locator('.person').click();
+  await page.click('[data-key="mayor"]');
+  assert.match(await row('Graf Zahn').textContent(), /Werwolf/);
+  assert.match(await row('Rabenmutter').textContent(), /Kräuterfrau.*Bürgermeister/);
+
+  await press('<b>Lotte</b>', 'Werwolf tötet');
+  assert.match(await row('<b>Lotte</b>').textContent(), /vom Werwolf getötet \(Tag 1\)/);
+  await press('<b>Lotte</b>', 'Hexe heilt');
+  await page.click('[data-key="next-day"]');
+  await press('Rabenmutter', 'Hexe tötet');
+  await press('Graf Zahn', 'Dorf verurteilt');
+  await press('Graf Zahn', 'Rückgängig');
+
+  await page.reload();
+  await page.waitForSelector('.sheet');
+  assert.equal(await page.textContent('#phase'), 'Tag 2');
+  assert.equal(await page.textContent('.progress'), '2 von 3 leben');
+  assert.deepEqual(await page.locator('.record > *').allTextContents(), [
+    'Tag 1', '<b>Lotte</b>: vom Werwolf getötet', '<b>Lotte</b>: von der Hexe geheilt',
+    'Tag 2', 'Rabenmutter: von der Hexe getötet',
+  ]);
+
+  await page.click('#menu-button');
+  await page.click('.danger:has-text("denselben Rollen")');
+  await page.click('.danger:has-text("Sicher?")');
+  assert.equal(await page.textContent('#phase'), 'Tag 1');
+  assert.equal(await page.textContent('.progress'), '3 von 3 leben');
+  assert.equal(await page.locator('.record').count(), 0);
+  assert.match(await row('Rabenmutter').textContent(), /Kräuterfrau/);
+
+  await page.click('[data-key="back"]');
+  assert.match(await page.textContent('.people'), /Freitagsrunde3 Figuren, Tag 1/);
+  assert.deepEqual(world.errors, []);
+});
