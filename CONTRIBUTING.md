@@ -52,4 +52,6 @@ If an issue applies to you too, react to it with 👍 instead of writing "me too
 ```
 npm install
 npm test
+npx playwright install chromium
+npm run test:e2e
 ```
