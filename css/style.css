@@ -473,8 +473,8 @@ dialog::backdrop { background: rgb(10 16 36 / 0.65); }
   .screen { padding: 64px 36px 40px; margin: 0 auto; }
   #bar { padding-inline: 36px; padding-bottom: 28px; }
   .sky-text { top: 32px; left: 44px; }
-  #phase { font-size: 5rem; }
-  [data-place="home"] #phase, [data-place="busy"] #phase { font-size: 7rem; }
+  #phase { font-size: min(5rem, 5vw); }
+  [data-place="home"] #phase, [data-place="busy"] #phase { font-size: min(7rem, 8.2vw); }
   .clock { font-size: 2rem; }
   .moon, .sun { width: 110px; height: 110px; right: 14%; }
   .moon, [data-place="home"] .moon, [data-place="busy"] .moon { top: 9%; right: 14%; }
