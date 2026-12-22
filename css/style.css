@@ -347,6 +347,21 @@ input:not([type="checkbox"]), select {
 .role-choice [aria-pressed="true"] { background: var(--lamp); border-color: var(--lamp); color: var(--ink); }
 #actions { gap: 10px; }
 
+/* ----------------------------------------------------- narrator's sheet */
+
+.sheet li { padding: 8px 0; }
+.sheet .offline .name { text-decoration: line-through; }
+.mayor { align-self: start; width: fit-content; padding: 0 6px; background: var(--lamp); color: var(--ink); font-weight: 700; }
+.marks { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 92px)); gap: 6px; }
+.marks button { min-height: 44px; padding: 4px 6px; font-size: 0.85rem; line-height: 1.1; hyphens: auto; }
+.record dt { font-weight: 700; padding-top: 6px; border-top: 1px solid var(--line); }
+.record dd { padding-bottom: 6px; }
+@media (max-width: 379px) {
+  .sheet li { flex-wrap: wrap; }
+  .sheet .person { flex-basis: 100%; }
+  .marks { flex: 1; grid-template-columns: 1fr 1fr; }
+}
+
 /* ------------------------------------------------------------------ game */
 
 .names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

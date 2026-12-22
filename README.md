@@ -38,6 +38,15 @@ If the host prefers to run the game, there is a switch for it in the village: "I
 
 **Everybody taps at night.** People in one room would notice who touches the phone. So villagers have a question to answer too: who do they distrust, who do they trust? If at least two people pick the same name, the village hears about it in the morning.
 
+### Without phones
+
+"Run it without phones" on the first screen opens a sheet for narrators whose group plays with cards or by word of mouth. It works on one device and needs no village.
+
+- Type in the characters, real or made up. They are saved as a template in your browser, so you can use them again for every round.
+- Give them roles, your own ones too, and mark one as the mayor.
+- Set the day. Next to every name are buttons for what happened: killed by the werewolf, killed or healed by the witch, condemned by the village. Every entry can be taken back.
+- The menu starts a new round with the same characters.
+
 ![The game on a desktop](docs/desktop.png)
 
 ## How it works
@@ -51,6 +60,7 @@ There is no game server. The host's browser runs the rules and sends every playe
 | `js/link.js` | WebRTC connections with PeerJS |
 | `js/ui.js`, `js/scene.js` | The screens and the landscape |
 | `js/narrator.js` | The screens of a host who runs the game |
+| `js/sheet.js`, `js/sheet-ui.js` | The narrator's sheet for a game without phones |
 | `js/i18n.js` | All texts in German and English |
 | `js/main.js` | Ties everything together |
 

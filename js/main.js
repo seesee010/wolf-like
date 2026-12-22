@@ -8,6 +8,8 @@ import { TEXTS, pickLanguage } from './i18n.js';
 import { Doorway, Guest } from './link.js';
 import { Scene } from './scene.js';
 import { personDialog } from './narrator.js';
+import { Sheet } from './sheet.js';
+import { characterDialog, sheet, sheetMenu, sheets } from './sheet-ui.js';
 import * as ui from './ui.js';
 
 const KEEP_FOR = 6 * 60 * 60 * 1000;
@@ -49,6 +51,9 @@ class App {
     this.dying = new Set(); // what the narrator is about to announce
     this.seen = false;
     this.holding = null;
+    this.sheets = (store.get('sheets') ?? []).map((state) => new Sheet(state));
+    this.sheet = null; // the one that is open
+    this.newNames = '';
     $('menu-button').addEventListener('click', () => this.openMenu());
     $('dialog').addEventListener('click', (e) => {
       if (e.target === $('dialog')) this.closeDialog();
@@ -83,6 +88,11 @@ class App {
     const mine = seat && Date.now() - seat.savedAt < KEEP_FOR;
     if (mine && (!invited || invited === seat.code)) {
       this.visit(seat);
+      return;
+    }
+    const open = !invited && this.sheets.find((s) => s.state.id === store.get('sheet'));
+    if (open) {
+      this.openSheet(open);
       return;
     }
     this.readLink();
@@ -224,6 +234,49 @@ class App {
     this.go('home');
   }
 
+  // -------------------------------------------- the narrator without phones
+
+  createSheet(title) {
+    const created = Sheet.create(randomToken(), title.trim() || this.t.sheet.untitled);
+    this.sheets.push(created);
+    this.openSheet(created);
+    document.querySelector('[data-key="new-names"]').focus();
+  }
+
+  openSheet(opened) {
+    this.sheet = opened;
+    this.newNames = '';
+    this.saveSheets();
+    this.go('sheet');
+    $('content').scrollTo(0, 0);
+    this.stayAwake();
+  }
+
+  closeSheet() {
+    this.sheet = null;
+    this.saveSheets();
+    this.go('sheets');
+    this.stayAwake();
+  }
+
+  deleteSheet() {
+    this.sheets = this.sheets.filter((s) => s !== this.sheet);
+    this.closeDialog();
+    this.closeSheet();
+  }
+
+  /** Changes the open sheet, stores it and draws it again. */
+  edit(change) {
+    change(this.sheet);
+    this.saveSheets();
+    this.render();
+  }
+
+  saveSheets() {
+    store.set('sheets', this.sheets.map((s) => s.state));
+    store.set('sheet', this.sheet?.state.id ?? null);
+  }
+
   // ---------------------------------------------------------------- playing
 
   show(view) {
@@ -305,10 +358,10 @@ class App {
       return;
     }
     const { place, view } = this;
-    const draw = { home: ui.home, busy: ui.busy, lobby: ui.lobby }[place] ?? ui.game;
-    const { title, body, bar } = draw(this);
+    const draw = { home: ui.home, busy: ui.busy, lobby: ui.lobby, sheets, sheet }[place] ?? ui.game;
+    const { title, body, bar, village } = draw(this);
     const focused = document.activeElement?.dataset?.key;
-    this.scene.show(place, title, view);
+    this.scene.show(place, title, village ?? view);
     $('content').replaceChildren(h('div', { class: 'screen' }, body));
     $('actions').replaceChildren(...(bar ?? []).filter(Boolean));
     const canPeek = Boolean(view?.me.role) && view.phase !== 'roles' && view.phase !== 'end';
@@ -316,7 +369,7 @@ class App {
     $('peek').textContent = this.t.myRole;
     $('peek').setAttribute('aria-label', this.t.holdMyRole);
     $('bar').hidden = !canPeek && $('actions').childElementCount === 0;
-    $('menu-button').hidden = !view;
+    $('menu-button').hidden = !view && place !== 'sheet';
     if (focused) document.querySelector(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
     this.updateClock();
   }
@@ -419,6 +472,11 @@ class App {
 
   openMenu() {
     if (this.view) this.openDialog(ui.menu(this));
+    else if (this.place === 'sheet') this.openDialog(sheetMenu(this));
+  }
+
+  openCharacter(id) {
+    this.openDialog(characterDialog(this, id));
   }
 
   openPerson(id) {
@@ -463,7 +521,7 @@ class App {
 
   /** Keeps the screen on, because a locked phone drops out of the game. */
   async stayAwake() {
-    if (!this.view) {
+    if (!this.view && this.place !== 'sheet') {
       this.wakeLock?.release().catch(() => {});
       this.wakeLock = null;
       return;
