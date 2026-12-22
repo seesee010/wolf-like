@@ -5,9 +5,16 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node test/serve.mjs 8080",
-    "test": "node --test \"test/unit/*.test.js\""
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:e2e": "node --test --test-force-exit test/e2e/game.test.js"
+  },
+  "devDependencies": {
+    "peer": "^1.0.2",
+    "playwright": "^1.63.0"
   }
 }
